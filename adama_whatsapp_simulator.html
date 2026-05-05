@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADAMA · Simulador de Secuencia</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --border: rgba(255,255,255,0.07);
+    --gold: #c9a96e;
+    --gold-light: #e8cfa0;
+    --green-wa: #00a884;
+    --bubble-in: #202c33;
+    --bubble-out: #005c4b;
+    --text-primary: #e9edef;
+    --text-secondary: #8696a0;
+    --text-muted: #667781;
+    --option-bg: rgba(0,168,132,0.08);
+    --option-border: rgba(0,168,132,0.3);
+    --option-hover: rgba(0,168,132,0.18);
+    --phone-bg: #111b21;
+    --header-bg: #202c33;
+    --input-bg: #2a3942;
+    --wa-green: #25d366;
+    --status-online: #00a884;
+  }
+
+  body {
+    background: var(--bg);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+    overflow-x: hidden;
+  }
+
+  /* Ambient background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 20% 20%, rgba(201,169,110,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 40% at 80% 80%, rgba(0,168,132,0.04) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* Top label */
+  .top-label {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .top-label .brand {
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+    letter-spacing: 0.3em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .top-label h1 {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+  }
+  .top-label p {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    letter-spacing: 0.02em;
+  }
+
+  /* Phone frame */
+  .phone-wrap {
+    position: relative;
+  }
+
+  .phone-frame {
+    width: 375px;
+    height: 720px;
+    background: #1a1a2e;
+    border-radius: 44px;
+    padding: 12px;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,0.08),
+      0 40px 80px rgba(0,0,0,0.6),
+      0 0 120px rgba(201,169,110,0.04),
+      inset 0 0 0 1px rgba(255,255,255,0.04);
+    position: relative;
+  }
+
+  /* Notch */
+  .phone-frame::before {
+    content: '';
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120px;
+    height: 28px;
+    background: #0d0d0d;
+    border-radius: 20px;
+    z-index: 100;
+  }
+
+  .phone-screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 34px;
+    overflow: hidden;
+    background: var(--phone-bg);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* WA Header */
+  .wa-header {
+    background: var(--header-bg);
+    padding: 48px 16px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    border-bottom: 0.5px solid rgba(255,255,255,0.05);
+  }
+
+  .wa-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold) 0%, #8b6914 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    color: #fff;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .wa-contact-info { flex: 1; }
+  .wa-contact-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+  .wa-contact-status {
+    font-size: 11px;
+    color: var(--status-online);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 1px;
+  }
+  .wa-contact-status::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--status-online);
+    border-radius: 50%;
+    animation: pulse-status 2s infinite;
+  }
+  @keyframes pulse-status {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .wa-header-icons {
+    display: flex;
+    gap: 20px;
+    color: var(--text-secondary);
+    font-size: 18px;
+  }
+
+  /* Chat area */
+  .wa-chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.015'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    scroll-behavior: smooth;
+  }
+  .wa-chat::-webkit-scrollbar { width: 2px; }
+  .wa-chat::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+  /* Date chip */
+  .date-chip {
+    text-align: center;
+    margin: 8px 0;
+  }
+  .date-chip span {
+    background: rgba(17,27,33,0.9);
+    color: var(--text-secondary);
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 0.5px solid rgba(255,255,255,0.06);
+  }
+
+  /* Bubbles */
+  .bubble-wrap {
+    display: flex;
+    flex-direction: column;
+    max-width: 85%;
+    animation: slide-in 0.28s cubic-bezier(0.34,1.4,0.64,1) both;
+  }
+  .bubble-wrap.incoming { align-self: flex-start; }
+  .bubble-wrap.outgoing { align-self: flex-end; }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .bubble {
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.55;
+    position: relative;
+    word-break: break-word;
+  }
+
+  .bubble.incoming {
+    background: var(--bubble-in);
+    color: var(--text-primary);
+    border-top-left-radius: 2px;
+  }
+  .bubble.outgoing {
+    background: var(--bubble-out);
+    color: var(--text-primary);
+    border-top-right-radius: 2px;
+  }
+
+  /* Audio bubble */
+  .bubble.audio-bubble {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    min-width: 200px;
+  }
+  .audio-play-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--wa-green);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: transform 0.15s;
+  }
+  .audio-play-btn:hover { transform: scale(1.08); }
+  .audio-wave {
+    flex: 1;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .audio-wave span {
+    display: block;
+    width: 3px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.35);
+    animation: none;
+  }
+  .audio-wave.playing span {
+    animation: wave-bar 0.8s ease-in-out infinite alternate;
+  }
+  .audio-wave span:nth-child(1)  { height: 8px;  animation-delay: 0s; }
+  .audio-wave span:nth-child(2)  { height: 16px; animation-delay: 0.05s; }
+  .audio-wave span:nth-child(3)  { height: 10px; animation-delay: 0.1s; }
+  .audio-wave span:nth-child(4)  { height: 20px; animation-delay: 0.15s; }
+  .audio-wave span:nth-child(5)  { height: 12px; animation-delay: 0.2s; }
+  .audio-wave span:nth-child(6)  { height: 18px; animation-delay: 0.25s; }
+  .audio-wave span:nth-child(7)  { height: 8px;  animation-delay: 0.3s; }
+  .audio-wave span:nth-child(8)  { height: 14px; animation-delay: 0.35s; }
+  .audio-wave span:nth-child(9)  { height: 22px; animation-delay: 0.4s; }
+  .audio-wave span:nth-child(10) { height: 10px; animation-delay: 0.45s; }
+  .audio-wave span:nth-child(11) { height: 16px; animation-delay: 0.5s; }
+  .audio-wave span:nth-child(12) { height: 6px;  animation-delay: 0.55s; }
+  @keyframes wave-bar {
+    from { transform: scaleY(0.4); opacity: 0.4; }
+    to   { transform: scaleY(1.2); opacity: 1; background: var(--wa-green); }
+  }
+  .audio-duration {
+    font-size: 10px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+    min-width: 28px;
+  }
+
+  .bubble-meta {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .bubble-wrap.outgoing .bubble-meta { justify-content: flex-end; }
+  .tick { color: #53bdeb; }
+
+  .bubble strong { font-weight: 500; color: var(--gold-light); }
+  .bubble em { font-style: italic; opacity: 0.85; }
+
+  /* Typing indicator */
+  .typing-indicator {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 14px;
+    background: var(--bubble-in);
+    border-radius: 8px;
+    border-top-left-radius: 2px;
+    width: 56px;
+    animation: slide-in 0.25s ease both;
+  }
+  .typing-indicator span {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text-secondary);
+    animation: typing-dot 1.2s ease-in-out infinite;
+  }
+  .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing-dot {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-5px); opacity: 1; }
+  }
+
+  /* Options panel */
+  .options-panel {
+    border-top: 0.5px solid rgba(255,255,255,0.05);
+    padding: 10px 10px 6px;
+    background: var(--phone-bg);
+    flex-shrink: 0;
+    animation: slide-up 0.3s cubic-bezier(0.34,1.3,0.64,1) both;
+  }
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .options-label {
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    padding: 0 2px;
+  }
+  .option-btn {
+    width: 100%;
+    background: var(--option-bg);
+    border: 0.5px solid var(--option-border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--green-wa);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+    margin-bottom: 5px;
+    transition: background 0.15s, transform 0.1s, border-color 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.3;
+  }
+  .option-btn:hover {
+    background: var(--option-hover);
+    border-color: rgba(0,168,132,0.5);
+    transform: translateX(2px);
+  }
+  .option-btn:active { transform: scale(0.98); }
+  .option-emoji { font-size: 15px; flex-shrink: 0; }
+
+  /* WA bottom bar */
+  .wa-bottom {
+    padding: 8px 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--header-bg);
+    flex-shrink: 0;
+  }
+  .wa-input-box {
+    flex: 1;
+    background: var(--input-bg);
+    border-radius: 22px;
+    padding: 10px 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .wa-send-btn {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: var(--wa-green);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 16px;
+    flex-shrink: 0;
+    transition: transform 0.15s;
+  }
+  .wa-send-btn:hover { transform: scale(1.05); }
+
+  /* Path indicator */
+  .path-indicator {
+    position: absolute;
+    top: -36px;
+    right: 0;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+  .path-tag {
+    background: rgba(201,169,110,0.12);
+    border: 0.5px solid rgba(201,169,110,0.3);
+    color: var(--gold);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 20px;
+    transition: all 0.3s;
+  }
+
+  /* Reset button */
+  .reset-btn {
+    margin-top: 20px;
+    background: transparent;
+    border: 0.5px solid rgba(201,169,110,0.3);
+    color: var(--gold);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 10px 24px;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .reset-btn:hover {
+    background: rgba(201,169,110,0.08);
+    border-color: rgba(201,169,110,0.5);
+    transform: translateY(-1px);
+  }
+  .reset-btn svg { width: 14px; height: 14px; }
+
+  /* Closer message special */
+  .bubble.closer-bubble {
+    border-left: 2px solid var(--gold);
+    background: rgba(201,169,110,0.08);
+  }
+  .bubble.pay-bubble {
+    border-left: 2px solid var(--wa-green);
+  }
+
+  /* Route badge inside chat */
+  .route-chip {
+    align-self: center;
+    background: rgba(201,169,110,0.1);
+    border: 0.5px solid rgba(201,169,110,0.25);
+    color: var(--gold);
+    font-size: 9px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin: 4px 0;
+    animation: slide-in 0.25s ease both;
+  }
+</style>
+</head>
+<body>
+
+<div class="top-label">
+  <div class="brand">ADAMA · Master Your Creative Energy 2026</div>
+  <h1>Simulador de Secuencia</h1>
+  <p>Elige cada opción para explorar el flujo completo</p>
+</div>
+
+<div class="phone-wrap">
+  <div class="path-indicator" id="pathIndicator"></div>
+
+  <div class="phone-frame">
+    <div class="phone-screen">
+
+      <div class="wa-header">
+        <div class="wa-avatar">R</div>
+        <div class="wa-contact-info">
+          <div class="wa-contact-name">Regina Righi</div>
+          <div class="wa-contact-status">en línea</div>
+        </div>
+        <div class="wa-header-icons">
+          <span>📹</span>
+          <span>📞</span>
+          <span>⋮</span>
+        </div>
+      </div>
+
+      <div class="wa-chat" id="chat">
+        <div class="date-chip"><span>HOY</span></div>
+      </div>
+
+      <div id="optionsArea"></div>
+
+      <div class="wa-bottom">
+        <div class="wa-input-box">Escribe un mensaje</div>
+        <button class="wa-send-btn">➤</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<button class="reset-btn" onclick="resetFlow()">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.61"/>
+  </svg>
+  Reiniciar flujo
+</button>
+
+<script>
+const chat = document.getElementById('chat');
+const optionsArea = document.getElementById('optionsArea');
+const pathIndicator = document.getElementById('pathIndicator');
+
+let currentPath = [];
+let audioPlaying = false;
+let audioTimer = null;
+let currentNode = 'start';
+
+const TIME = () => {
+  const now = new Date();
+  return now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+};
+
+// FLOW DATA
+const flow = {
+
+  start: {
+    messages: [
+      { type: 'incoming', text: 'Hola 👋 Soy <strong>Regina Righi</strong>.', delay: 500 },
+      { type: 'incoming', text: 'Llevo tiempo viendo cómo personas con talento real se quedan atrapadas en un punto: saben lo que hacen, pero no saben cómo hacerlo <em>visible ni rentable</em>.', delay: 1400 },
+      { type: 'incoming', text: 'Estoy preparando algo que creo que puede ser exactamente lo que necesitas.\n\n¿Cuál de estas frases te describe mejor hoy?', delay: 2400 }
+    ],
+    options: [
+      { emoji: '🔥', label: 'Tengo talento pero no sé cómo monetizarlo', next: 'route_a_m2' },
+      { emoji: '🎯', label: 'Ya genero ingresos pero quiero escalar', next: 'route_b_m2' },
+      { emoji: '🤔', label: 'No sé bien en qué punto estoy', next: 'route_c_m2' }
+    ]
+  },
+
+  route_a_m2: {
+    routeLabel: 'Ruta A',
+    userMessage: '🔥 Tengo talento pero no sé cómo monetizarlo',
+    messages: [
+      { type: 'incoming', text: 'Eso es exactamente lo que más veo. El problema no es tu talento, es que nadie te enseñó a convertirlo en una <strong>marca con estructura</strong>.', delay: 700 },
+      { type: 'incoming', text: 'Te quiero hacer una pregunta directa:\n\n¿Cuál crees que es el mayor bloqueo que te frena hoy?', delay: 1500 }
+    ],
+    options: [
+      { emoji: '😶', label: 'No sé cómo comunicar lo que hago sin sonar igual a todos', next: 'm3_reveal' },
+      { emoji: '💸', label: 'No tengo claridad sobre qué vender ni cómo ponerle precio', next: 'm3_reveal' },
+      { emoji: '📱', label: 'Genero contenido pero no convierte en clientes', next: 'm3_reveal' }
+    ]
+  },
+
+  route_b_m2: {
+    routeLabel: 'Ruta B',
+    userMessage: '🎯 Ya genero ingresos pero quiero escalar',
+    messages: [
+      { type: 'incoming', text: 'Entonces ya tienes la base. Lo que sigue es diferente: <strong>posicionamiento, narrativa</strong> y una estrategia que haga que la gente correcta llegue a ti sola.', delay: 700 },
+      { type: 'incoming', text: '¿Qué es lo que más quieres resolver en los próximos 90 días?', delay: 1500 }
+    ],
+    options: [
+      { emoji: '😶', label: 'Comunicar mejor lo que hago y diferenciarse', next: 'm3_reveal' },
+      { emoji: '💸', label: 'Subir precios y atraer clientes de mayor nivel', next: 'm3_reveal' },
+      { emoji: '📱', label: 'Crear contenido que realmente convierta', next: 'm3_reveal' }
+    ]
+  },
+
+  route_c_m2: {
+    routeLabel: 'Ruta C',
+    userMessage: '🤔 No sé bien en qué punto estoy',
+    messages: [
+      { type: 'incoming', text: 'Eso también me dice mucho. Cuando no sabes dónde estás, casi siempre es porque nadie te ha dado un <strong>espejo claro</strong>.', delay: 700 },
+      { type: 'incoming', text: '¿De qué te dedicas o qué tipo de trabajo haces?', delay: 1500 }
+    ],
+    options: [
+      { emoji: '🎨', label: 'Creativa / artista / diseñadora', next: 'm3_reveal' },
+      { emoji: '💼', label: 'Consultora / coach / profesional independiente', next: 'm3_reveal' },
+      { emoji: '✨', label: 'Estoy en transición o construyendo algo nuevo', next: 'm3_reveal' }
+    ]
+  },
+
+  m3_reveal: {
+    userMessage: null,
+    messages: [
+      { type: 'incoming', text: 'Eso que me dices es exactamente lo que vamos a trabajar en el evento que estoy organizando en <strong>Ciudad de México</strong>.', delay: 700 },
+      { type: 'incoming', text: 'No es una conferencia. No es motivación.\n\nSon <strong>3 días de construcción estratégica</strong>: saldrás con tu identidad definida, tu ruta de monetización clara y tu marca lista para posicionarse.', delay: 1600 },
+      { type: 'incoming', text: 'Se llama <strong>MASTER YOUR CREATIVE ENERGY 2026</strong> y hay un bono exclusivo para quienes confirman antes de que se llene.\n\n¿Quieres que te cuente más?', delay: 2600 }
+    ],
+    options: [
+      { emoji: '✅', label: 'Sí, quiero saber de qué se trata', next: 'm4_audio' },
+      { emoji: '💬', label: 'Tengo dudas antes de decidir', next: 'm4_closer_direct' },
+      { emoji: '⏳', label: 'Ahora no es buen momento', next: 'm4_objection' }
+    ]
+  },
+
+  m4_audio: {
+    userMessage: '✅ Sí, quiero saber de qué se trata',
+    messages: [
+      { type: 'incoming', text: '🎙️ Te mando un audio.', delay: 500 },
+      { type: 'audio', delay: 1000 },
+      { type: 'incoming', text: 'Tu inversión es de <strong>$497 USD</strong> e incluye:\n\n• Acceso los 3 días\n• Comidas 3 tiempos\n• Kit especial ADAMA\n• Networking de alto nivel\n• 🎁 <strong>Bono: Cena Exclusiva — 21 de mayo</strong> (solo para los primeros)\n\n👉 Tu link directo:', delay: 4000 },
+      { type: 'pay-link', delay: 5200 }
+    ],
+    options: [
+      { emoji: '🚀', label: 'Quiero asegurar mi lugar ahora', next: 'end_pay' },
+      { emoji: '💬', label: 'Tengo una pregunta antes', next: 'm4_closer_direct' },
+      { emoji: '😬', label: 'El precio me parece alto', next: 'm4_price_obj' }
+    ]
+  },
+
+  m4_closer_direct: {
+    userMessage: '💬 Tengo dudas antes de decidir',
+    messages: [
+      { type: 'incoming', text: 'Perfecto. Las dudas son parte del proceso. De hecho, las mejores decisiones se toman con claridad total.', delay: 700 },
+      { type: 'incoming', text: 'Te conecto con alguien de mi equipo que puede responderte todo <em>en este momento</em>:', delay: 1500 },
+      { type: 'closer-link', delay: 2200 }
+    ],
+    options: [
+      { emoji: '👤', label: 'Hablar con el equipo de Regina', next: 'end_closer' },
+      { emoji: '🔙', label: 'Mejor cuéntame más del evento primero', next: 'm4_audio' }
+    ]
+  },
+
+  m4_objection: {
+    userMessage: '⏳ Ahora no es buen momento',
+    messages: [
+      { type: 'incoming', text: 'Entiendo. Y al mismo tiempo quiero decirte algo con respeto:', delay: 700 },
+      { type: 'incoming', text: 'El <strong>"no es buen momento"</strong> es la razón por la que muchos siguen en el mismo lugar un año después.\n\nEste evento es precisamente para crear las condiciones, no para esperarlas.\n\n¿Qué es lo que más te preocupa en este momento?', delay: 1600 }
+    ],
+    options: [
+      { emoji: '💰', label: 'El presupuesto / inversión', next: 'm4_price_obj' },
+      { emoji: '📅', label: 'Los tiempos / trabajo / viaje', next: 'm4_time_obj' },
+      { emoji: '🤔', label: 'Necesito pensarlo más', next: 'm4_think_obj' }
+    ]
+  },
+
+  m4_price_obj: {
+    userMessage: '😬 El precio me parece alto / 💰 El presupuesto',
+    messages: [
+      { type: 'incoming', text: 'Entiendo que $497 USD se puede sentir como una cantidad importante. Y también quiero que lo veas desde otro ángulo:', delay: 700 },
+      { type: 'incoming', text: '¿Cuánto te está costando hoy <strong>no tener estructura</strong>? ¿Clientes que no llegan, proyectos que no cierras, precio que no puedes subir?\n\nEso también tiene un costo. Solo que ese no lo ves en un recibo.', delay: 1800 },
+      { type: 'incoming', text: 'El evento incluye 3 días completos con comidas, kit especial y una cena exclusiva el <strong>21 de mayo</strong> que es solo para los primeros en confirmar.\n\nSi te parece bien, te puedo conectar con alguien del equipo para revisar si hay una opción que te funcione:', delay: 3200 },
+      { type: 'closer-link', delay: 4400 }
+    ],
+    options: [
+      { emoji: '👤', label: 'Quiero hablar con el equipo', next: 'end_closer' },
+      { emoji: '🚀', label: 'Me convenciste, quiero mi lugar', next: 'end_pay' }
+    ]
+  },
+
+  m4_time_obj: {
+    userMessage: '📅 Los tiempos / trabajo / viaje',
+    messages: [
+      { type: 'incoming', text: 'Es válido. Por eso quiero que sepas que son <strong>solo 3 días</strong> y que el evento está diseñado para que salgas con todo estructurado — no necesitas más tiempo después.', delay: 700 },
+      { type: 'incoming', text: '¿Cuándo tienes disponibilidad? El evento es en <strong>Ciudad de México</strong>. Si me dices en qué semana tienes más espacio, lo revisamos juntos.', delay: 1700 }
+    ],
+    options: [
+      { emoji: '✅', label: 'Me organizo, quiero ver el link de pago', next: 'end_pay' },
+      { emoji: '💬', label: 'Quiero hablar con alguien del equipo', next: 'end_closer' }
+    ]
+  },
+
+  m4_think_obj: {
+    userMessage: '🤔 Necesito pensarlo más',
+    messages: [
+      { type: 'incoming', text: 'Lo entiendo perfectamente. Solo quiero que sepas algo:', delay: 700 },
+      { type: 'incoming', text: 'El <strong>bono de la Cena Exclusiva del 21 de mayo</strong> tiene cupo limitado y se está llenando. Una vez que se agote ese lugar, ya no estará disponible.\n\nCuando estés lista, aquí está tu link:', delay: 1600 },
+      { type: 'pay-link', delay: 2800 }
+    ],
+    options: [
+      { emoji: '🚀', label: 'Ok, quiero asegurar mi lugar con el bono', next: 'end_pay' },
+      { emoji: '💬', label: 'Prefiero hablar con alguien primero', next: 'end_closer' }
+    ]
+  },
+
+  end_pay: {
+    userMessage: '🚀 Quiero asegurar mi lugar',
+    messages: [
+      { type: 'incoming', text: '¡Perfecto! 🙌 Te acabo de compartir el link de registro.', delay: 600 },
+      { type: 'incoming', text: 'Una vez que completes tu registro, recibirás un correo de confirmación con todos los detalles del evento.\n\nEl <strong>bono de la cena exclusiva del 21 de mayo</strong> se activa automáticamente al confirmar tu lugar.\n\n¡Nos vemos en CDMX! ✨', delay: 1600 },
+      { type: 'end-badge', label: '✅ Secuencia completada — Lead convertido', delay: 2500 }
+    ],
+    options: []
+  },
+
+  end_closer: {
+    userMessage: '👤 Hablar con el equipo de Regina',
+    messages: [
+      { type: 'incoming', text: '¡Listo! Mi equipo está al tanto de tu mensaje y te va a escribir en los próximos minutos.', delay: 600 },
+      { type: 'incoming', text: 'Mientras tanto, si quieres ir revisando los detalles del evento, aquí tienes el link:\n\npay.hotmart.com/Y82949110L', delay: 1500 },
+      { type: 'end-badge', label: '👤 Secuencia completada — Entrega a closer', delay: 2400 }
+    ],
+    options: []
+  }
+};
+
+function addRouteBadge(label) {
+  if (!label) return;
+  const chip = document.createElement('div');
+  chip.className = 'route-chip';
+  chip.textContent = label;
+  chat.appendChild(chip);
+  scrollChat();
+}
+
+function addPathTag(label) {
+  const tag = document.createElement('div');
+  tag.className = 'path-tag';
+  tag.textContent = label;
+  pathIndicator.appendChild(tag);
+}
+
+function scrollChat() {
+  setTimeout(() => { chat.scrollTop = chat.scrollHeight; }, 60);
+}
+
+function createBubble(type, content) {
+  const wrap = document.createElement('div');
+  wrap.className = `bubble-wrap ${type === 'incoming' ? 'incoming' : 'outgoing'}`;
+
+  const bubble = document.createElement('div');
+  const t = TIME();
+
+  if (type === 'audio') {
+    bubble.className = 'bubble incoming audio-bubble';
+    bubble.innerHTML = `
+      <button class="audio-play-btn" onclick="toggleAudio(this)">▶</button>
+      <div class="audio-wave" id="audioWave">
+        ${Array(12).fill('<span></span>').join('')}
+      </div>
+      <span class="audio-duration">1:24</span>
+    `;
+  } else if (type === 'pay-link') {
+    bubble.className = 'bubble incoming pay-bubble';
+    bubble.innerHTML = `🔗 <strong>Link de registro:</strong><br><span style="color:var(--wa-green);font-size:12px">pay.hotmart.com/Y82949110L</span><br><span style="font-size:10px;color:var(--text-muted)">MASTER YOUR CREATIVE ENERGY 2026</span>`;
+  } else if (type === 'closer-link') {
+    bubble.className = 'bubble incoming closer-bubble';
+    bubble.innerHTML = `👤 <strong>Equipo ADAMA</strong><br><span style="color:var(--gold);font-size:12px">wa.me/521XXXXXXXXXX</span><br><span style="font-size:10px;color:var(--text-muted)">Escríbeles directamente, te están esperando</span>`;
+  } else if (type === 'end-badge') {
+    const badge = document.createElement('div');
+    badge.style.cssText = 'text-align:center;padding:12px 8px;';
+    badge.innerHTML = `<div style="background:rgba(0,168,132,0.1);border:0.5px solid rgba(0,168,132,0.3);color:var(--green-wa);font-size:11px;padding:8px 16px;border-radius:20px;display:inline-block;">${content}</div>`;
+    chat.appendChild(badge);
+    scrollChat();
+    return;
+  } else {
+    bubble.className = `bubble ${type}`;
+    bubble.innerHTML = content.replace(/\n/g, '<br>');
+  }
+
+  const meta = document.createElement('div');
+  meta.className = 'bubble-meta';
+  meta.innerHTML = type === 'outgoing'
+    ? `${t} <span class="tick">✓✓</span>`
+    : t;
+
+  wrap.appendChild(bubble);
+  wrap.appendChild(meta);
+  chat.appendChild(wrap);
+  scrollChat();
+  return wrap;
+}
+
+function showTyping() {
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble-wrap incoming';
+  wrap.id = 'typing';
+  const indicator = document.createElement('div');
+  indicator.className = 'typing-indicator';
+  indicator.innerHTML = '<span></span><span></span><span></span>';
+  wrap.appendChild(indicator);
+  chat.appendChild(wrap);
+  scrollChat();
+  return wrap;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+async function showMessages(messages, callback) {
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    await sleep(i === 0 ? msg.delay : msg.delay - (messages[i-1]?.delay || 0));
+
+    if (msg.type === 'incoming' || msg.type === 'closer-link' || msg.type === 'pay-link' || msg.type === 'audio') {
+      const typingWrap = showTyping();
+      await sleep(800);
+      removeTyping();
+      createBubble(msg.type, msg.text || '');
+    } else if (msg.type === 'end-badge') {
+      await sleep(300);
+      createBubble('end-badge', msg.label);
+    }
+  }
+  if (callback) callback();
+}
+
+function sleep(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+function showOptions(options) {
+  optionsArea.innerHTML = '';
+  if (!options || options.length === 0) return;
+
+  const panel = document.createElement('div');
+  panel.className = 'options-panel';
+
+  const label = document.createElement('div');
+  label.className = 'options-label';
+  label.textContent = 'Elige tu respuesta';
+  panel.appendChild(label);
+
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerHTML = `<span class="option-emoji">${opt.emoji}</span>${opt.label}`;
+    btn.onclick = () => handleOption(opt);
+    panel.appendChild(btn);
+  });
+
+  optionsArea.appendChild(panel);
+}
+
+function handleOption(opt) {
+  optionsArea.innerHTML = '';
+  currentPath.push(opt.label);
+
+  // Show user's selection as outgoing bubble
+  if (opt.label) {
+    const wrap = document.createElement('div');
+    wrap.className = 'bubble-wrap outgoing';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble outgoing';
+    bubble.innerHTML = `${opt.emoji} ${opt.label}`;
+    const meta = document.createElement('div');
+    meta.className = 'bubble-meta';
+    meta.innerHTML = `${TIME()} <span class="tick">✓✓</span>`;
+    wrap.appendChild(bubble);
+    wrap.appendChild(meta);
+    chat.appendChild(wrap);
+    scrollChat();
+  }
+
+  // Navigate to next node
+  setTimeout(() => goToNode(opt.next), 400);
+}
+
+function goToNode(nodeId) {
+  const node = flow[nodeId];
+  if (!node) return;
+
+  currentNode = nodeId;
+
+  if (node.routeLabel) {
+    addRouteBadge(node.routeLabel);
+    addPathTag(node.routeLabel);
+  }
+
+  // Show user message if defined for this node (not user-selected)
+  if (node.userMessage === null) {
+    // skip — user already sent
+  }
+
+  showMessages(node.messages, () => {
+    showOptions(node.options);
+  });
+}
+
+function toggleAudio(btn) {
+  const wave = document.getElementById('audioWave');
+  if (!wave) return;
+  const isPlaying = wave.classList.contains('playing');
+
+  if (isPlaying) {
+    wave.classList.remove('playing');
+    btn.textContent = '▶';
+    clearTimeout(audioTimer);
+  } else {
+    wave.classList.add('playing');
+    btn.textContent = '⏸';
+    // Auto-stop after simulated duration
+    audioTimer = setTimeout(() => {
+      wave.classList.remove('playing');
+      btn.textContent = '▶';
+    }, 6000);
+  }
+}
+
+function resetFlow() {
+  chat.innerHTML = '<div class="date-chip"><span>HOY</span></div>';
+  optionsArea.innerHTML = '';
+  pathIndicator.innerHTML = '';
+  currentPath = [];
+  currentNode = 'start';
+  if (audioTimer) clearTimeout(audioTimer);
+
+  setTimeout(() => goToNode('start'), 300);
+}
+
+// Init
+goToNode('start');
+</script>
+
+</body>
+</html>
